@@ -1,0 +1,17 @@
+node_modules
+.idea
+.DS_Store
+Thumbs.db
+dist
+build
+coverage
+.forge
+.vite
+*.log
+.env
+.env.*
+*.local
+*.cache
+*.tmp
+*.bak
+*.swp

@@ -1,0 +1,30 @@
+# Forge app manifest
+# Persistence: app storage keyed by macro instance localId (storage:app).
+# Single Custom UI bundle handles both view mode and inline edit mode,
+# branching on context.extension.isEditing.
+
+modules:
+  macro:
+    - key: mermaid-macro
+      resource: main
+      resolver:
+        function: resolver
+      title: Mermaid (custom)
+      description: Mermaid diagrams with proper edit-mode UX and resizable height.
+
+  function:
+    - key: resolver
+      handler: index.handler
+
+resources:
+  - key: main
+    path: static/macro/build
+
+permissions:
+  scopes:
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/df5ebb32-1a4c-4241-96fe-cce8fbcb9510

@@ -1,0 +1,24 @@
+{
+  "name": "forge-mermaid-macro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "build:ui": "cd static/macro && npm run build",
+    "deploy": "npm run build:ui && forge deploy",
+    "tunnel": "concurrently --kill-others-on-fail \"cd static/macro && npm run build:watch\" \"forge tunnel\"",
+    "clean": "rm -rf node_modules package-lock.json",
+    "setup": "npm install && (cd static/macro && npm install)",
+    "redeploy": "npm run clean && npm run setup && npm run build:ui && forge deploy && forge install --upgrade --site ${FORGE_SITE:-nomadical.atlassian.net} --product confluence",
+    "install:site": "forge install --site ${FORGE_SITE:-nomadical.atlassian.net} --product confluence",
+    "bootstrap": "npm run setup && npm run deploy && npm run install:site"
+  },
+  "dependencies": {
+    "@forge/kvs": "^1.0.0",
+    "@forge/resolver": "^1.6.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
