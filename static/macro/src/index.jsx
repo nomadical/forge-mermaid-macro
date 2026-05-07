@@ -12,17 +12,29 @@ import App from './App.jsx';
 // `securityLevel: 'loose'` lets mermaid embed its <style> block inside the
 // rendered SVG, which is what gives gantt / pie / sequence diagrams their
 // fills and text colors. With 'strict', mermaid sandboxes the diagram into
-// an inner iframe and many themed elements render unstyled (gantt shows up
-// as black bars on white grid lines). The macro iframe itself is still
-// sandboxed by Forge, so we are not weakening real security here.
-// fontFamily is pinned (not 'inherit') so mermaid's hidden measurement DOM
-// uses the same font as the rendered SVG. Inheriting from the iframe drifts
-// when host CSS changes and produces off-center labels in C4/sequence.
+// an inner iframe and many themed elements render unstyled.
+//
+// fontFamily is pinned to Trebuchet MS because mermaid's gantt CSS
+// hardcodes `font-family: "trebuchet ms"`, and Trebuchet MS ships with
+// macOS / Windows so measurement and render both find the same font with
+// no webfont round-trip. C4's hardcoded Open Sans is rewritten to match
+// in postProcessSvg, keeping all diagrams on a single system font.
+//
+// Gantt left/rightPadding overrides: defaults are 75/75. Bumping them up
+// gives section titles room (without spilling into the chart area on the
+// left) and gives mermaid enough horizontal slack to render long task
+// labels via `taskTextOutsideRight` for bars near the chart's right edge.
+// At the default 75, mermaid flips those labels to `taskTextOutsideLeft`
+// where they end up floating mid-chart, far from their bar.
 mermaid.initialize({
   startOnLoad: false,
-  theme: 'default',
+  theme: 'neutral',
   securityLevel: 'loose',
   fontFamily: '"Trebuchet MS", "Helvetica Neue", Helvetica, Arial, sans-serif',
+  gantt: {
+    leftPadding: 150,
+    rightPadding: 220,
+  },
 });
 
 const DEFAULT_HEIGHT = 360;
