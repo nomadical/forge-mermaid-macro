@@ -393,8 +393,14 @@ function postProcessSvg(host) {
     const TITLE_SIZE = 16;
     const DESC_SIZE = 14;
 
+    const hasDescription = titleIdx + 1 < texts.length;
     const image = g.querySelector(':scope > image');
-    if (image) {
+
+    // Only push the title down (away from the icon) when there's a
+    // description below to anchor it against. For title-only boxes,
+    // mermaid sized the box assuming the title sits high near the icon —
+    // shifting it would jam the title against the box bottom border.
+    if (image && hasDescription) {
       const imageBottom =
         parseFloat(image.getAttribute('y') || '0') +
         parseFloat(image.getAttribute('height') || '0');
@@ -403,10 +409,12 @@ function postProcessSvg(host) {
       texts[titleIdx].y = titleY;
     }
 
-    const titleY = texts[titleIdx].y;
-    const descY = titleY + TITLE_SIZE / 2 + GAP + DESC_SIZE / 2;
-    for (let i = titleIdx + 1; i < texts.length; i++) {
-      texts[i].el.setAttribute('y', String(descY));
+    if (hasDescription) {
+      const titleY = texts[titleIdx].y;
+      const descY = titleY + TITLE_SIZE / 2 + GAP + DESC_SIZE / 2;
+      for (let i = titleIdx + 1; i < texts.length; i++) {
+        texts[i].el.setAttribute('y', String(descY));
+      }
     }
   });
 
