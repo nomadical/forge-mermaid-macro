@@ -266,17 +266,41 @@ async function renderDiagram(source, renderId, setError) {
   }
 }
 
-// Two SVG-level repairs we apply to every diagram mermaid renders:
+// SVG-level repairs we apply to every diagram mermaid renders:
 //   1. Inject a solid white backdrop as the first SVG child. mermaid never
 //      emits one, so the diagram is transparent — fine on a white page,
-//      ugly on Confluence's dark theme. CSS-level background on the host
-//      doesn't always win against iframe theming, so we put it inside the
-//      SVG where it's part of the rendered output.
+//      ugly on Confluence's dark theme.
 //   2. Strip mermaid's gantt section row-banding rectangles. They span
 //      the full chart width with `class="section sectionN"`; the embedded
 //      <style>'s `opacity: 0.2` rule isn't reliably honored inside the
 //      iframe, so they end up as opaque overlays that wash the chart out.
-//      The chart reads cleaner without them.
+//   3. Recolor gantt task bars by type via direct fill/stroke attributes.
+//      The neutral theme renders every bar near-black with black text that
+//      overflows on narrow bars; mermaid's themeVariables don't apply
+//      reliably inside this iframe either. So we paint each rect based on
+//      its `task / done / active / crit / milestone` class and force
+//      inside-bar text to white for contrast.
+//   4. Rewrite hardcoded `font-family: "Open Sans"` (mermaid's c4 renderer
+//      bakes this into every <text> element). Open Sans isn't installed in
+//      the Forge iframe, so the browser falls back to a system font with
+//      different glyph widths than what mermaid measured against — labels
+//      drift right of center. Forcing all text to the configured global
+//      font (Trebuchet MS, system-installed) keeps measurement and render
+//      in lockstep.
+
+// Most-specific class wins, so check activeCrit / doneCrit before the
+// plain crit / active / done buckets. Mermaid suffixes class names with a
+// digit (e.g. `done0`, `activeCrit1`), so we allow `\d*` after the keyword.
+const GANTT_TASK_COLORS = [
+  { match: /\bmilestone\d*\b/,  fill: '#7C3AED', stroke: '#5B21B6' }, // purple
+  { match: /\bactiveCrit\d*\b/, fill: '#F97316', stroke: '#C2410C' }, // orange
+  { match: /\bdoneCrit\d*\b/,   fill: '#991B1B', stroke: '#7F1D1D' }, // dark red
+  { match: /\bcrit\d*\b/,       fill: '#EF4444', stroke: '#B91C1C' }, // red
+  { match: /\bactive\d*\b/,     fill: '#3B82F6', stroke: '#1D4ED8' }, // blue
+  { match: /\bdone\d*\b/,       fill: '#94A3B8', stroke: '#475569' }, // slate
+  { match: /\btask\d*\b/,       fill: '#0EA5E9', stroke: '#0369A1' }, // sky (default)
+];
+
 function postProcessSvg(host) {
   const svg = host.querySelector('svg');
   if (!svg) return;
@@ -288,6 +312,41 @@ function postProcessSvg(host) {
   svg.insertBefore(bg, svg.firstChild);
 
   svg.querySelectorAll('rect.section').forEach((r) => r.remove());
+
+  svg.querySelectorAll('rect').forEach((r) => {
+    const cls = r.getAttribute('class') || '';
+    const hit = GANTT_TASK_COLORS.find((c) => c.match.test(cls));
+    if (!hit) return;
+    r.setAttribute('fill', hit.fill);
+    r.setAttribute('stroke', hit.stroke);
+    r.style.fill = hit.fill;
+    r.style.stroke = hit.stroke;
+  });
+
+  svg.querySelectorAll('text').forEach((t) => {
+    const cls = t.getAttribute('class') || '';
+    if (!/\btaskText\d?\b/.test(cls)) return;
+    t.setAttribute('fill', '#ffffff');
+    t.style.fill = '#ffffff';
+    t.querySelectorAll('tspan').forEach((s) => {
+      s.setAttribute('fill', '#ffffff');
+      s.style.fill = '#ffffff';
+    });
+  });
+
+  svg.querySelectorAll('text, tspan').forEach((el) => {
+    const fontAttr = el.getAttribute('font-family');
+    if (fontAttr && /open sans/i.test(fontAttr)) el.removeAttribute('font-family');
+    const style = el.getAttribute('style');
+    if (style && /open sans/i.test(style)) {
+      el.setAttribute('style', style.replace(/font-family\s*:[^;]*;?/gi, ''));
+    }
+    if (el.childNodes.length === 1 && el.firstChild.nodeType === Node.TEXT_NODE) {
+      const txt = el.firstChild.nodeValue;
+      const trimmed = txt.replace(/\s+$/u, '');
+      if (trimmed !== txt) el.firstChild.nodeValue = trimmed;
+    }
+  });
 }
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
