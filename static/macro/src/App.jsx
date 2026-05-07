@@ -313,6 +313,7 @@ function postProcessSvg(host) {
 
   svg.querySelectorAll('rect.section').forEach((r) => r.remove());
 
+  const ganttBars = new Map();
   svg.querySelectorAll('rect').forEach((r) => {
     const cls = r.getAttribute('class') || '';
     const hit = GANTT_TASK_COLORS.find((c) => c.match.test(cls));
@@ -321,11 +322,47 @@ function postProcessSvg(host) {
     r.setAttribute('stroke', hit.stroke);
     r.style.fill = hit.fill;
     r.style.stroke = hit.stroke;
+    const id = r.getAttribute('id');
+    if (id) ganttBars.set(id, r);
   });
 
+  // Mermaid decides inside-vs-outside for task labels using its own font
+  // measurement, but the rendered font in this iframe has different glyph
+  // widths, so labels it picked as "inside" sometimes overflow the bar.
+  // Inside text is white, so the overflowing portion lands on the white
+  // backdrop and disappears. Catch this case using mermaid's own measured
+  // text width (encoded in the class as `width-N`) and flip the label to
+  // outsideRight so the full text is readable in #333 next to the bar.
   svg.querySelectorAll('text').forEach((t) => {
     const cls = t.getAttribute('class') || '';
-    if (!/\btaskText\d?\b/.test(cls)) return;
+    if (!/\btaskText\d?\b/.test(cls) || /Outside/.test(cls)) return;
+
+    const id = t.getAttribute('id') || '';
+    const widthMatch = /\bwidth-([\d.]+)\b/.exec(cls);
+    const bar = id.endsWith('-text') ? ganttBars.get(id.slice(0, -5)) : null;
+    const barWidth = bar ? parseFloat(bar.getAttribute('width')) : NaN;
+    const barX = bar ? parseFloat(bar.getAttribute('x')) : NaN;
+    const textWidth = widthMatch ? parseFloat(widthMatch[1]) : NaN;
+    const overflows =
+      Number.isFinite(barWidth) &&
+      Number.isFinite(textWidth) &&
+      textWidth + 8 > barWidth;
+
+    if (overflows) {
+      const digit = (cls.match(/\btaskText(\d)\b/) || [, '0'])[1];
+      const cleaned = cls.replace(/\btaskText\d?\b/g, '').replace(/\s+/g, ' ').trim();
+      t.setAttribute('x', String(barX + barWidth + 5));
+      t.setAttribute('class', `${cleaned} taskTextOutsideRight taskTextOutside${digit}`);
+      t.setAttribute('text-anchor', 'start');
+      t.setAttribute('fill', '#333');
+      t.style.fill = '#333';
+      t.querySelectorAll('tspan').forEach((s) => {
+        s.setAttribute('fill', '#333');
+        s.style.fill = '#333';
+      });
+      return;
+    }
+
     t.setAttribute('fill', '#ffffff');
     t.style.fill = '#ffffff';
     t.querySelectorAll('tspan').forEach((s) => {
