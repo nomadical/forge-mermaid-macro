@@ -371,6 +371,45 @@ function postProcessSvg(host) {
     });
   });
 
+  // C4: mermaid's renderer stacks the icon image directly against the
+  // title text with zero vertical gap, then leaves a fat (~23px) gap
+  // between title and description. Re-flow each entity box's children
+  // with consistent ~9px gaps: image-bottom → title → description(s).
+  // Boxes without an image keep their title position; only the
+  // description moves up to tighten the title→description gap.
+  svg.querySelectorAll('g.person-man').forEach((g) => {
+    const texts = [...g.querySelectorAll(':scope > text')]
+      .map((t) => ({ el: t, y: parseFloat(t.getAttribute('y') || 'NaN') }))
+      .filter((t) => Number.isFinite(t.y))
+      .sort((a, b) => a.y - b.y);
+    if (texts.length < 2) return;
+
+    const titleIdx = texts.findIndex((t) =>
+      /font-weight:\s*bold/.test(t.el.getAttribute('style') || ''),
+    );
+    if (titleIdx < 0) return;
+
+    const GAP = 9;
+    const TITLE_SIZE = 16;
+    const DESC_SIZE = 14;
+
+    const image = g.querySelector(':scope > image');
+    if (image) {
+      const imageBottom =
+        parseFloat(image.getAttribute('y') || '0') +
+        parseFloat(image.getAttribute('height') || '0');
+      const titleY = imageBottom + GAP + TITLE_SIZE / 2;
+      texts[titleIdx].el.setAttribute('y', String(titleY));
+      texts[titleIdx].y = titleY;
+    }
+
+    const titleY = texts[titleIdx].y;
+    const descY = titleY + TITLE_SIZE / 2 + GAP + DESC_SIZE / 2;
+    for (let i = titleIdx + 1; i < texts.length; i++) {
+      texts[i].el.setAttribute('y', String(descY));
+    }
+  });
+
   svg.querySelectorAll('text, tspan').forEach((el) => {
     const fontAttr = el.getAttribute('font-family');
     if (fontAttr && /open sans/i.test(fontAttr)) el.removeAttribute('font-family');
